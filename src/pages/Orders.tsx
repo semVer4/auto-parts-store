@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { formatPrice } from '../data/products'
+import { BarChart3, PackageSearch, RefreshCw, Search } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { formatPrice, getProduct } from '../data/products'
 import {
   orderStatuses,
   statusLabels,
@@ -34,11 +35,23 @@ export default function Orders() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [filter, setFilter] = useState<OrderStatus | 'all'>('all')
+  const [params, setParams] = useSearchParams()
+  const filter = orderStatuses.find((status) => status === params.get('status')) ?? 'all'
+  const period = [7, 14, 30].find((days) => days === Number(params.get('days')))
+  const [search, setSearch] = useState('')
   const [updating, setUpdating] = useState<string | null>(null)
+
+  const setFilter = (status: OrderStatus | 'all') => {
+    setNotice('')
+    const next = new URLSearchParams(params)
+    if (status === 'all') next.delete('status')
+    else next.set('status', status)
+    setParams(next, { replace: true })
+  }
 
   const load = useCallback(async () => {
     setLoading(true)
+    setNotice('')
     setError('')
     const controller = new AbortController()
     const timeout = window.setTimeout(() => controller.abort(), 20000)
@@ -98,7 +111,7 @@ export default function Orders() {
         throw new Error(body.error || 'Изменение статуса не сохранено.')
       setOrders((previous) => previous.map((item) => (item.id === order.id ? body.order : item)))
       setNotice(
-        `Заказ ${order.id}: ${statusLabels[body.order.status].toLowerCase()}. Изменение сохранено.`,
+        `Заказ от ${dateLabel(order.createdAt)} ${statusLabels[body.order.status].toLowerCase()}.`,
       )
     } catch (failure) {
       setError(
@@ -111,11 +124,24 @@ export default function Orders() {
       setUpdating(null)
     }
   }
-  const visible = filter === 'all' ? orders : orders.filter((order) => order.status === filter)
-  const active = orders.filter((order) => order.status === 'new' || order.status === 'confirmed')
+  const query = search.trim().toLowerCase()
+  const start = new Date()
+  start.setHours(0, 0, 0, 0)
+  start.setDate(start.getDate() + 1 - (period ?? 1))
+  const inPeriod = period
+    ? orders.filter((order) => Date.parse(order.createdAt) >= start.getTime())
+    : orders
+  const matches = query
+    ? inPeriod.filter(
+        (order) =>
+          order.id.toLowerCase().includes(query) ||
+          order.items.some((line) => line.title.toLowerCase().includes(query)),
+      )
+    : inPeriod
+  const visible = filter === 'all' ? matches : matches.filter((order) => order.status === filter)
 
   return (
-    <div className="container workflow-page flow-editorial orders-editorial">
+    <div className="container workflow-page orders-page">
       <nav className="breadcrumbs" aria-label="Хлебные крошки">
         <ul className="breadcrumbs__list">
           <li>
@@ -126,56 +152,36 @@ export default function Orders() {
           </li>
         </ul>
       </nav>
-      <header className="workflow-heading flow-pagehead">
-        <div>
-          <span className="workflow-eyebrow">03 / После оформления</span>
-          <h1 className="page-head__title">Заказы</h1>
-          <p className="workflow-muted">
-            Состав, статусы и история. Всё, что происходит с заказом.
-          </p>
-        </div>
-        <button
-          className="btn btn--secondary btn--small"
-          type="button"
-          onClick={() => void load()}
-          disabled={loading || !!updating}
-        >
-          <svg
-            className={loading ? 'flow-refresh is-loading' : 'flow-refresh'}
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            aria-hidden="true"
+      <header className="flow-pagehead">
+        <h1>Заказы</h1>
+        <div className="workflow-actions">
+          <button
+            className="btn btn--outline"
+            type="button"
+            onClick={() => void load()}
+            disabled={loading || !!updating}
           >
-            <path d="M20 7v5h-5M4 17v-5h5" />
-            <path d="M5.2 8a7.5 7.5 0 0 1 12.3-3L20 8M4 16l2.5 3A7.5 7.5 0 0 0 18.8 16" />
-          </svg>
-          {loading ? 'Обновляем…' : 'Обновить список'}
-        </button>
+            <RefreshCw className={loading ? 'flow-refresh' : ''} size={17} aria-hidden="true" />
+            {loading ? 'Обновляем…' : 'Обновить список'}
+          </button>
+          <Link className="btn btn--primary" to="/analytics">
+            <BarChart3 size={18} aria-hidden="true" />
+            Аналитика заказов
+          </Link>
+        </div>
       </header>
-      <div className="order-stats">
-        <div className="order-stat">
-          <span>Всего заказов</span>
-          <strong>{orders.length}</strong>
-          <small>Доступны в этом браузере</small>
-        </div>
-        <div className="order-stat">
-          <span>В обработке</span>
-          <strong>{active.length}</strong>
-          <small>Новые и подтверждённые</small>
-        </div>
-        <div className="order-stat">
-          <span>Сумма без отменённых</span>
-          <strong>
-            {formatPrice(
-              orders
-                .filter((order) => order.status !== 'cancelled')
-                .reduce((sum, order) => sum + order.total, 0),
-            )}
-          </strong>
-          <small>Общая стоимость с доставкой</small>
-        </div>
-      </div>
+      {period && (
+        <p className="workflow-caption">
+          За последние {period} дней ·{' '}
+          <button
+            type="button"
+            className="workflow-text-link"
+            onClick={() => setParams(filter === 'all' ? {} : { status: filter }, { replace: true })}
+          >
+            Снять ограничение по дате
+          </button>
+        </p>
+      )}
       <div className="order-toolbar">
         <div className="status-filters" role="group" aria-label="Фильтр по статусу">
           {(['all', ...orderStatuses] as const).map((status) => (
@@ -189,16 +195,28 @@ export default function Orders() {
               {status === 'all' ? 'Все' : statusLabels[status]}
               <span>
                 {status === 'all'
-                  ? orders.length
-                  : orders.filter((order) => order.status === status).length}
+                  ? matches.length
+                  : matches.filter((order) => order.status === status).length}
               </span>
             </button>
           ))}
         </div>
-        <span className="workflow-caption" role="status">
-          {loading ? 'Загружаем данные с сервера…' : `Показано: ${visible.length}`}
-        </span>
+        <label className="order-search">
+          <Search size={18} aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="Поиск по номеру заказа или названию товара"
+            placeholder="Номер заказа или товар"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </label>
       </div>
+      <p className="workflow-caption" role="status">
+        {loading
+          ? 'Загружаем заказы…'
+          : `Заказы из этого браузера · ${visible.length} из ${orders.length}`}
+      </p>
       {error && (
         <div className="workflow-error" role="alert">
           {error}
@@ -213,7 +231,7 @@ export default function Orders() {
         </div>
       )}
       {notice && (
-        <div className="notice flow-notice" role="status">
+        <div className="flow-notice" role="status">
           {notice}
         </div>
       )}
@@ -225,24 +243,34 @@ export default function Orders() {
           <span aria-hidden="true" />
         </div>
       ) : !visible.length && !error ? (
-        <section className="workflow-empty flow-empty" aria-labelledby="empty-orders-title">
-          <span className="flow-empty__number" aria-hidden="true">
-            03
-          </span>
-          <div>
-            <span className="workflow-eyebrow">История начинается с выбора</span>
-            <h2 id="empty-orders-title">
-              {orders.length ? 'Заказов с таким статусом нет' : 'Пока нет заказов'}
-            </h2>
-            <p>
-              {orders.length
-                ? 'Выберите другой фильтр или создайте новый заказ.'
-                : 'Добавьте товар в корзину и оформите заказ. Состав, статус и история появятся здесь.'}
-            </p>
-            <Link className="btn btn--primary" to="/catalog">
-              Выбрать запчасти
-            </Link>
-          </div>
+        <section className="flow-empty" aria-labelledby="empty-orders-title">
+          <PackageSearch aria-hidden="true" />
+          <h2 id="empty-orders-title">
+            {!orders.length
+              ? 'Пока нет заказов'
+              : query
+                ? 'Заказы не найдены'
+                : 'Заказов с таким статусом нет'}
+          </h2>
+          {orders.length ? (
+            <button
+              type="button"
+              className="btn btn--outline"
+              onClick={() => {
+                setParams({}, { replace: true })
+                setSearch('')
+              }}
+            >
+              Показать все заказы
+            </button>
+          ) : (
+            <>
+              <p>Оформите заказ, чтобы проверить его состав и изменить статус.</p>
+              <Link className="btn btn--primary" to="/catalog">
+                Выбрать запчасти
+              </Link>
+            </>
+          )}
         </section>
       ) : (
         <div className="order-list" aria-busy={loading}>
@@ -250,9 +278,10 @@ export default function Orders() {
             <article className="order-card" key={order.id} data-testid="order-card">
               <header className="order-card__header">
                 <div>
-                  <span className="workflow-caption">{dateLabel(order.createdAt)}</span>
-                  <span className="flow-order-label">Номер заказа</span>
-                  <h2 className="order-card__id">{order.id}</h2>
+                  <h2>
+                    Заказ от <time dateTime={order.createdAt}>{dateLabel(order.createdAt)}</time>
+                  </h2>
+                  <span className="order-card__id">{order.id}</span>
                 </div>
                 <span className={`status-badge status-badge--${order.status}`}>
                   {statusLabels[order.status]}
@@ -260,19 +289,24 @@ export default function Orders() {
               </header>
               <div className="order-card__body">
                 <div>
-                  <h3>Состав заказа</h3>
-                  <ul className="order-lines">
-                    {order.items.map((line) => (
-                      <li key={line.productId}>
-                        <span>
-                          {line.title}
-                          <small>
-                            {line.quantity} шт. × {formatPrice(line.unitPrice)}
-                          </small>
-                        </span>
-                        <strong>{formatPrice(line.lineTotal)}</strong>
-                      </li>
-                    ))}
+                  <ul className="order-lines" aria-label="Состав заказа">
+                    {order.items.map((line) => {
+                      const product = getProduct(line.productId)
+                      return (
+                        <li key={line.productId}>
+                          {product && (
+                            <img src={product.image} alt="" width={52} height={52} loading="lazy" />
+                          )}
+                          <span>
+                            {line.title}
+                            <small>
+                              {line.quantity} шт. × {formatPrice(line.unitPrice)}
+                            </small>
+                          </span>
+                          <strong>{formatPrice(line.lineTotal)}</strong>
+                        </li>
+                      )
+                    })}
                   </ul>
                   <div className="order-card__total">
                     <span>
@@ -322,7 +356,7 @@ export default function Orders() {
                     transitions[order.status].map((status) => (
                       <button
                         key={status}
-                        className={`btn btn--small ${status === 'cancelled' ? 'btn--danger-ghost' : 'btn--primary'}`}
+                        className={`btn ${status === 'cancelled' ? 'btn--danger-ghost' : 'btn--primary'}`}
                         type="button"
                         disabled={!!updating || loading}
                         onClick={() => void update(order, status)}

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { FavoriteButton } from '../context/Favorites'
 import { useCart } from '../context/CartContext'
 import { formatPrice, type Product } from '../data/products'
 
@@ -19,17 +20,12 @@ export default function ProductCard({ product }: { product: Product }) {
 
   return (
     <article className="card">
+      <FavoriteButton product={product} />
       <Link className="card__image" to={`/product/${product.id}`} aria-label={product.title}>
-        <span className="card__category">{product.category}</span>
         {product.badge && product.badge.type !== 'hit' && (
           <span className="card__badge">{product.badge.text}</span>
         )}
         <img src={product.image} alt={product.title} width={240} height={180} loading="lazy" />
-        <span className="card__view" aria-hidden="true">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-            <path d="M6 18 18 6M6 6h12v12" />
-          </svg>
-        </span>
       </Link>
       <div className="card__body">
         <div className="card__meta">

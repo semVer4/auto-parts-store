@@ -1,25 +1,13 @@
 import { Link } from 'react-router-dom'
 
-export default function Brand({ light = false }: { light?: boolean }) {
+export default function Brand() {
   return (
-    <Link
-      className={`brand${light ? ' brand--light' : ''}`}
-      to="/"
-      aria-label="АвтоДеталь — на главную"
-    >
-      <svg
-        className="brand__mark"
-        width="30"
-        height="25"
-        viewBox="0 0 36 28"
-        aria-hidden="true"
-        focusable="false"
-      >
-        <path fill="currentColor" d="M0 28 12 0h7L7 28Zm17 0L29 0h7L24 28Z" />
+    <Link to="/" className="brand" aria-label="АвтоДеталь — главная">
+      <svg width="40" height="32" viewBox="0 0 42 32" fill="currentColor" aria-hidden="true">
+        <path d="M0 30 16 2h7L7 30zm11 0L27 2h7l8 28h-9l-5-17-10 17z" />
+        <path d="m22 30 5-9 2.6 9z" />
       </svg>
-      <span className="brand__wordmark">
-        АВТОДЕТАЛЬ<span className="brand__dot">.</span>
-      </span>
+      АвтоДеталь
     </Link>
   )
 }

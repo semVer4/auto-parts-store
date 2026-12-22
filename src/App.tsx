@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { Routes, Route, useLocation } from 'react-router-dom'
 import Header from './components/Header'
 import Footer from './components/Footer'
@@ -12,14 +12,19 @@ import NotFound from './pages/NotFound'
 import Orders from './pages/Orders'
 import Project from './pages/Project'
 import { getProduct } from './data/products'
+import Favorites from './pages/Favorites'
 import './order-workflow.css'
+
+const Analytics = lazy(() => import('./pages/Analytics'))
 
 function ScrollToTop() {
   const { pathname, search } = useLocation()
   useEffect(() => {
     window.scrollTo(0, 0)
     const labels: Record<string, string> = {
-      '/': 'Детали для движения',
+      '/': 'Поиск запчастей',
+      '/favorites': 'Избранное',
+      '/analytics': 'Аналитика заказов',
       '/catalog': new URLSearchParams(search).get('category') || 'Каталог запчастей',
       '/cart': 'Корзина',
       '/checkout': 'Оформление заказа',
@@ -46,6 +51,21 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/catalog" element={<Catalog />} />
           <Route path="/product/:id" element={<Product />} />
+          <Route path="/favorites" element={<Favorites />} />
+          <Route
+            path="/analytics"
+            element={
+              <Suspense
+                fallback={
+                  <div className="container loading" role="status">
+                    Загружаем отчёт…
+                  </div>
+                }
+              >
+                <Analytics />
+              </Suspense>
+            }
+          />
           <Route path="/cart" element={<Cart />} />
           <Route path="/checkout" element={<Checkout />} />
           <Route path="/orders" element={<Orders />} />

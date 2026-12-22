@@ -1,16 +1,23 @@
 import { useMemo, useState, type FormEvent } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import ProductCard from '../components/ProductCard'
+import { findParts } from '../shared/parts-assistant'
+import { useCart } from '../context/CartContext'
+import { SearchX, Layers2, ChevronDown } from 'lucide-react'
 import { products } from '../data/products'
 
 const ALL_BRANDS = [...new Set(products.map((product) => product.brand))]
-const CATEGORIES = [...new Set(products.map((product) => product.category))]
+
 type SortKey = 'popular' | 'price-asc' | 'price-desc'
 
 export default function Catalog() {
   const [params, setParams] = useSearchParams()
   const category = params.get('category') ?? ''
-  const query = (params.get('q') ?? '').trim().toLowerCase()
+  const query = (params.get('q') ?? '').trim()
+  const match = useMemo(() => (query ? findParts(query, products) : undefined), [query])
+  const { add, lines } = useCart()
+  const navigate = useNavigate()
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [brands, setBrands] = useState<string[]>([])
   const [priceFrom, setPriceFrom] = useState('')
   const [priceTo, setPriceTo] = useState('')
@@ -33,15 +40,8 @@ export default function Catalog() {
   }
 
   const result = useMemo(() => {
-    let list = products.slice()
+    let list = (match?.products ?? products).slice()
     if (category) list = list.filter((product) => product.category === category)
-    if (query)
-      list = list.filter(
-        (product) =>
-          product.title.toLowerCase().includes(query) ||
-          product.brand.toLowerCase().includes(query) ||
-          product.article.toLowerCase().includes(query),
-      )
     if (brands.length) list = list.filter((product) => brands.includes(product.brand))
     if (priceFrom) list = list.filter((product) => product.price >= Number(priceFrom))
     if (priceTo) list = list.filter((product) => product.price <= Number(priceTo))
@@ -49,7 +49,7 @@ export default function Catalog() {
     if (sort === 'price-asc') list.sort((a, b) => a.price - b.price)
     if (sort === 'price-desc') list.sort((a, b) => b.price - a.price)
     return list
-  }, [category, query, brands, priceFrom, priceTo, onlyInStock, sort])
+  }, [category, match, brands, priceFrom, priceTo, onlyInStock, sort])
 
   const search = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -59,14 +59,14 @@ export default function Catalog() {
     else next.delete('q')
     setParams(next)
   }
-  const categoryUrl = (name: string) => {
-    const next = new URLSearchParams(params)
-    if (name) next.set('category', name)
-    else next.delete('category')
-    return `/catalog${next.size ? `?${next.toString()}` : ''}`
-  }
-  const title = category || (query ? `Поиск: «${params.get('q')}»` : 'Каталог запчастей')
-
+  const wholeBundle = match?.bundle && match.products.length === result.length
+  const canAdd =
+    wholeBundle &&
+    result.every(
+      (product) =>
+        product.inStock && !lines.some((line) => line.product.id === product.id && line.qty >= 20),
+    )
+  const title = category || (query ? 'Результаты поиска' : 'Каталог запчастей')
   return (
     <div className="container atelier-catalog">
       <nav className="breadcrumbs" aria-label="Хлебные крошки">
@@ -93,45 +93,25 @@ export default function Catalog() {
           )}
         </ul>
       </nav>
-      <div className="catalog-heading">
-        <div>
-          <span className="catalog-kicker">
-            Коллекция / {String(products.length).padStart(2, '0')} деталей
-          </span>
-          <h1 className="page-head__title">{title}</h1>
-          <p>Точная деталь — правильное начало.</p>
-        </div>
-        <div className="catalog-heading__note">
-          Подбор деталей
-          <br />
-          <small>По названию, бренду и артикулу</small>
-        </div>
-      </div>
-      <nav className="catalog-sections" aria-label="Категории каталога">
-        <Link
-          className={!category ? 'is-selected' : ''}
-          to={categoryUrl('')}
-          aria-current={!category ? 'page' : undefined}
-        >
-          Все детали <span>{products.length}</span>
-        </Link>
-        {CATEGORIES.map((name) => (
-          <Link
-            key={name}
-            className={category === name ? 'is-selected' : ''}
-            to={categoryUrl(name)}
-            aria-current={category === name ? 'page' : undefined}
-          >
-            {name}
-            <span>{products.filter((product) => product.category === name).length}</span>
-          </Link>
-        ))}
-      </nav>
+      <h1 className="page-head__title">{title}</h1>
+      <button
+        className="filters-toggle btn btn--outline"
+        aria-expanded={filtersOpen}
+        aria-controls="filters"
+        onClick={() => setFiltersOpen(!filtersOpen)}
+      >
+        Фильтры{hasFilters && ' применены'}
+        <ChevronDown size={18} />
+      </button>
       <div className="catalog">
-        <aside className="catalog-sidebar" aria-label="Фильтры товаров">
+        <aside
+          id="filters"
+          className={filtersOpen ? 'catalog-sidebar expanded' : 'catalog-sidebar'}
+          aria-label="Фильтры товаров"
+        >
           <form className="filters" onSubmit={(event) => event.preventDefault()}>
             <div className="catalog-filter-heading">
-              <h2>Уточнить выбор</h2>
+              <h2>Фильтры</h2>
               <button type="button" onClick={resetFilters} disabled={!hasFilters}>
                 Сбросить
               </button>
@@ -226,12 +206,44 @@ export default function Catalog() {
               id="catalog-query"
               name="catalog-query"
               defaultValue={params.get('q') ?? ''}
-              placeholder="Название, бренд или артикул"
+              maxLength={200}
+              placeholder="Задача, бренд или артикул"
             />
             <button type="submit">
               Искать <span aria-hidden="true">→</span>
             </button>
           </form>
+          {match && result.length > 0 && (
+            <div className="match" role="status">
+              <Layers2 size={21} aria-hidden="true" />
+              <div>
+                <strong>
+                  {wholeBundle
+                    ? 'Комплект для обслуживания'
+                    : match.mode === 'exact'
+                      ? 'Совпадение в каталоге'
+                      : 'Подбор по запросу'}
+                </strong>
+                <p>
+                  {match.bundle && !wholeBundle
+                    ? 'Часть комплекта скрыта фильтрами.'
+                    : match.message}
+                </p>
+                {wholeBundle && <p>Перед покупкой сверьте совместимость с вашим авто.</p>}
+              </div>
+              {canAdd && (
+                <button
+                  className="btn btn--primary"
+                  onClick={() => {
+                    result.forEach((product) => add(product))
+                    navigate('/cart')
+                  }}
+                >
+                  Добавить комплект
+                </button>
+              )}
+            </div>
+          )}
           <div className="toolbar">
             <p className="page-head__count" role="status">
               Товаров: {result.length}
@@ -299,9 +311,13 @@ export default function Catalog() {
           )}
           {!result.length ? (
             <div className="catalog-empty">
-              <span className="catalog-empty__number">00</span>
+              <SearchX size={32} />
               <h2 className="empty__title">Ничего не найдено</h2>
-              <p>Попробуйте другой запрос или расширьте параметры выбора.</p>
+              <p>
+                {match?.mode === 'empty'
+                  ? match.message
+                  : 'Попробуйте другой запрос или измените фильтры.'}
+              </p>
               <button className="btn btn--primary" type="button" onClick={clearAll}>
                 Сбросить поиск и фильтры
               </button>
@@ -316,13 +332,6 @@ export default function Catalog() {
             </ul>
           )}
         </section>
-      </div>
-      <div className="catalog-bottom-note">
-        <span>Деталь за деталью.</span>
-        <p>Уточняйте выбор по бренду, категории и характеристикам.</p>
-        <Link to="/cart">
-          Перейти в корзину <span aria-hidden="true">↗</span>
-        </Link>
       </div>
     </div>
   )

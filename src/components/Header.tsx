@@ -1,150 +1,158 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
+import {
+  ChartNoAxesCombined,
+  Heart,
+  LayoutGrid,
+  Menu,
+  Package,
+  Search,
+  ShoppingCart,
+  X,
+} from 'lucide-react'
 import { useCart } from '../context/CartContext'
+import { useFavorites } from '../context/Favorites'
+import { products } from '../data/products'
 import Brand from './Brand'
 
-const visibleCategories = ['Двигатель', 'Тормозная система', 'Подвеска', 'Масла и жидкости']
+const categories = [...new Set(products.map((product) => product.category))]
 
 export default function Header() {
-  const [menuOpen, setMenuOpen] = useState(false)
   const { count } = useCart()
+  const { ids } = useFavorites()
+  const { pathname, search } = useLocation()
   const navigate = useNavigate()
-  const location = useLocation()
-  const currentCategory = new URLSearchParams(location.search).get('category')
+  const [open, setOpen] = useState(false)
+  const burger = useRef<HTMLButtonElement>(null)
+  const onCatalog = pathname === '/catalog'
+  const category = onCatalog ? new URLSearchParams(search).get('category') : null
+  useEffect(() => setOpen(false), [pathname, search])
   useEffect(() => {
-    setMenuOpen(false)
-  }, [location.pathname, location.search])
-
-  const handleSearch = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    const q = new FormData(e.currentTarget).get('q') as string
-    navigate(`/catalog?q=${encodeURIComponent(q ?? '')}`)
-    setMenuOpen(false)
-  }
+    if (!open) return
+    const hide = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpen(false)
+        burger.current?.focus()
+      }
+    }
+    const outside = (e: PointerEvent) => {
+      if (!(e.target as HTMLElement).closest('.header')) setOpen(false)
+    }
+    document.addEventListener('keydown', hide)
+    document.addEventListener('pointerdown', outside)
+    return () => {
+      document.removeEventListener('keydown', hide)
+      document.removeEventListener('pointerdown', outside)
+    }
+  }, [open])
 
   return (
     <header
-      className="header atelier-header"
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && menuOpen) {
-          setMenuOpen(false)
-          event.currentTarget.querySelector<HTMLButtonElement>('.burger')?.focus()
-        }
+      className="header"
+      onClick={(e) => {
+        if ((e.target as HTMLElement).closest('a')) setOpen(false)
       }}
     >
       <a
-        className="skip-link"
+        className="skip"
         href="#main-content"
-        onClick={(event) => {
-          event.preventDefault()
+        onClick={(e) => {
+          e.preventDefault()
           document.getElementById('main-content')?.focus()
         }}
       >
         Перейти к содержимому
       </a>
-      <div className="container header__inner">
+      <div className="container header-row">
         <Brand />
-
-        <form className="search" role="search" onSubmit={handleSearch}>
-          <label className="visually-hidden" htmlFor="search-input">
-            Поиск запчастей
-          </label>
-          <input
-            className="search__input"
-            id="search-input"
-            type="search"
-            name="q"
-            placeholder="Поиск по названию или артикулу"
-            autoComplete="off"
-          />
-          <button className="search__btn" type="submit">
-            Найти
+        <NavLink to="/catalog" className="btn btn--primary header-catalog">
+          <LayoutGrid size={18} aria-hidden="true" /> Каталог
+        </NavLink>
+        {pathname !== '/' && !onCatalog && (
+          <form
+            className="header-search"
+            role="search"
+            onSubmit={(e) => {
+              e.preventDefault()
+              const input = e.currentTarget.elements.namedItem('q') as HTMLInputElement
+              navigate('/catalog?q=' + encodeURIComponent(input.value.trim()))
+              input.value = ''
+            }}
+          >
+            <input
+              type="search"
+              name="q"
+              maxLength={200}
+              aria-label="Поиск запчастей"
+              placeholder="Поиск"
+              required
+            />
+            <button type="submit" aria-label="Найти">
+              <Search size={19} />
+            </button>
+          </form>
+        )}
+        <nav className="header-links" aria-label="Магазин">
+          <NavLink to="/orders">
+            <Package size={19} />
+            Заказы
+          </NavLink>
+          <NavLink to="/analytics">
+            <ChartNoAxesCombined size={20} />
+            Аналитика
+          </NavLink>
+          <NavLink to="/contacts">Помощь</NavLink>
+        </nav>
+        <div className="header-actions">
+          <NavLink to="/favorites" aria-label="Избранное" title="Избранное">
+            <Heart size={23} />
+            {ids.length > 0 && <b>{ids.length}</b>}
+          </NavLink>
+          <NavLink to="/cart" aria-label="Корзина" className="cart-button">
+            <ShoppingCart size={21} />
+            <span>Корзина</span>
+            {count > 0 && <b>{count}</b>}
+          </NavLink>
+          <button
+            type="button"
+            className="burger"
+            ref={burger}
+            onClick={() => setOpen(!open)}
+            aria-expanded={open}
+            aria-controls="sections"
+            aria-label={open ? 'Закрыть меню' : 'Открыть меню'}
+          >
+            {open ? <X /> : <Menu />}
           </button>
-        </form>
-
-        <div className="header__actions">
-          <Link className="header__action" to="/orders">
-            <span className="header__action-label">Панель заказов</span>
-            <span className="header__action-value">Заказы</span>
-          </Link>
-          <Link className="header__action header__cart" to="/cart" aria-label="Корзина">
-            <svg
-              width="22"
-              height="22"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <path d="M3 3h2l2.5 12h11l2-8H6" />
-              <circle cx="9" cy="20" r="1" />
-              <circle cx="18" cy="20" r="1" />
-            </svg>
-            <span className="header__action-value">Корзина</span>
-            {count > 0 && (
-              <span className="header__cart-count" aria-label="товаров в корзине">
-                {count}
-              </span>
-            )}
-          </Link>
         </div>
-
-        <button
-          className="burger"
-          type="button"
-          aria-label={menuOpen ? 'Закрыть меню' : 'Открыть меню'}
-          aria-expanded={menuOpen}
-          aria-controls="main-nav"
-          onClick={() => setMenuOpen((v) => !v)}
-        >
-          <span></span>
-          <span></span>
-          <span></span>
-        </button>
       </div>
-
-      <nav className={`nav${menuOpen ? ' is-open' : ''}`} id="main-nav" aria-label="Основное меню">
+      <nav
+        id="sections"
+        aria-label="Основное меню"
+        className={`sections${onCatalog ? ' on-catalog' : ''}${open ? ' open' : ''}`}
+      >
         <div className="container">
-          <ul className="nav__list">
-            <li>
-              <Link
-                className={`nav__link nav__link--catalog${location.pathname === '/catalog' && !currentCategory ? ' active' : ''}`}
-                aria-current={
-                  location.pathname === '/catalog' && !currentCategory ? 'page' : undefined
-                }
-                to="/catalog"
-                onClick={() => setMenuOpen(false)}
-              >
-                Весь каталог <span aria-hidden="true">↗</span>
-              </Link>
-            </li>
-            {visibleCategories.map((cat) => (
-              <li key={cat}>
-                <Link
-                  className={`nav__link${location.pathname === '/catalog' && currentCategory === cat ? ' active' : ''}`}
-                  aria-current={
-                    location.pathname === '/catalog' && currentCategory === cat ? 'page' : undefined
-                  }
-                  to={`/catalog?category=${encodeURIComponent(cat)}`}
-                  onClick={() => setMenuOpen(false)}
-                >
-                  {cat}
-                </Link>
-              </li>
-            ))}
-            <li className="nav__workflow">
-              <NavLink className="nav__link" to="/orders" onClick={() => setMenuOpen(false)}>
-                Заказы
-              </NavLink>
-            </li>
-            <li>
-              <NavLink className="nav__link" to="/project" onClick={() => setMenuOpen(false)}>
-                О сайте
-              </NavLink>
-            </li>
-          </ul>
+          <Link to="/catalog" aria-current={onCatalog && !category && !search ? 'page' : undefined}>
+            Весь каталог
+          </Link>
+          {categories.map((name) => (
+            <Link
+              key={name}
+              to={'/catalog?category=' + encodeURIComponent(name)}
+              aria-current={category === name ? 'page' : undefined}
+            >
+              {name}
+            </Link>
+          ))}
+          <NavLink className="mobile-nav" to="/orders">
+            Заказы
+          </NavLink>
+          <NavLink className="mobile-nav" to="/analytics">
+            Аналитика
+          </NavLink>
+          <NavLink className="mobile-nav" to="/contacts">
+            Помощь
+          </NavLink>
         </div>
       </nav>
     </header>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { ArrowLeft, Check, Info, MapPin, Package, ShoppingCart, Truck } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useCart } from '../context/CartContext'
 import { formatPrice } from '../data/products'
@@ -13,10 +14,10 @@ import {
 } from '../shared/orders'
 import { ensureOrderSession } from '../order-session'
 
-const deliveryLabels: Record<DeliveryMethod, string> = {
-  pickup: 'Самовывоз',
-  courier: 'Курьер',
-  post: 'Транспортная компания',
+const deliveryOptions = {
+  pickup: { label: 'Самовывоз', icon: MapPin },
+  courier: { label: 'Курьер', icon: Truck },
+  post: { label: 'Транспортная компания', icon: Package },
 }
 
 export default function Checkout() {
@@ -113,27 +114,27 @@ export default function Checkout() {
     })
     setAddress('Город, Примерная улица, дом 1')
     setFields({})
+    setError('')
   }
   const fieldError = (key: string) => fields[key] || fields[`customer.${key}`]
 
   if (order)
     return (
-      <div className="container workflow-page flow-editorial receipt-page">
+      <div className="container workflow-page receipt-page">
         <div className="receipt" role="status" data-testid="order-receipt">
           <div className="flow-receipt-heading">
-            <span className="workflow-eyebrow">03 / Результат</span>
-            <div className="receipt__check" aria-hidden="true">
-              <svg width="32" height="32" viewBox="0 0 24 24">
-                <path d="m5 12 4 4L19 6" />
-              </svg>
-            </div>
+            <Check className="receipt__check" aria-hidden="true" />
             <h1>Заказ оформлен</h1>
-            <p>Номер, состав и история доступны в разделе «Заказы».</p>
+            <p>Состав и историю статусов можно посмотреть в заказах.</p>
           </div>
           <dl className="receipt__details">
             <div>
               <dt>Номер заказа</dt>
               <dd data-testid="order-id">{order.id}</dd>
+            </div>
+            <div>
+              <dt>Способ доставки</dt>
+              <dd>{deliveryOptions[order.delivery].label}</dd>
             </div>
             <div>
               <dt>Сумма с доставкой</dt>
@@ -148,16 +149,13 @@ export default function Checkout() {
               </dd>
             </div>
           </dl>
-          <footer className="flow-receipt-footer">
-            <p className="workflow-muted">Данные заказа сохранены.</p>
-            <div className="workflow-actions">
-              <Link className="btn btn--primary" to="/orders">
-                Посмотреть заказ
-              </Link>
-              <Link className="btn btn--secondary" to="/catalog">
-                Вернуться в каталог
-              </Link>
-            </div>
+          <footer className="workflow-actions">
+            <Link className="btn btn--primary" to="/orders">
+              Посмотреть заказ
+            </Link>
+            <Link className="btn btn--outline" to="/catalog">
+              Вернуться в каталог
+            </Link>
           </footer>
         </div>
       </div>
@@ -165,31 +163,23 @@ export default function Checkout() {
 
   if (!lines.length)
     return (
-      <div className="container workflow-page flow-editorial checkout-editorial">
+      <div className="container workflow-page checkout-page">
         <header className="flow-pagehead">
-          <div>
-            <span className="workflow-eyebrow">02 / Оформление</span>
-            <h1 className="page-head__title">Оформление заказа</h1>
-          </div>
+          <h1>Оформление заказа</h1>
         </header>
-        <section className="workflow-empty flow-empty" aria-labelledby="checkout-empty-title">
-          <span className="flow-empty__number" aria-hidden="true">
-            02
-          </span>
-          <div>
-            <span className="workflow-eyebrow">Перед следующим шагом</span>
-            <h2 id="checkout-empty-title">Сначала добавим запчасти</h2>
-            <p>Выберите товары в каталоге и добавьте их в корзину для оформления заказа.</p>
-            <Link className="btn btn--primary" to="/catalog">
-              Перейти в каталог
-            </Link>
-          </div>
+        <section className="flow-empty" aria-labelledby="checkout-empty-title">
+          <ShoppingCart aria-hidden="true" />
+          <h2 id="checkout-empty-title">Сначала добавим запчасти</h2>
+          <p>Выберите товары в каталоге и добавьте их в корзину.</p>
+          <Link className="btn btn--primary" to="/catalog">
+            Перейти в каталог
+          </Link>
         </section>
       </div>
     )
 
   return (
-    <div className="container workflow-page flow-editorial checkout-editorial">
+    <div className="container workflow-page checkout-page">
       <nav className="breadcrumbs" aria-label="Хлебные крошки">
         <ul className="breadcrumbs__list">
           <li>
@@ -203,28 +193,24 @@ export default function Checkout() {
           </li>
         </ul>
       </nav>
-      <header className="workflow-heading flow-pagehead">
-        <div>
-          <span className="workflow-eyebrow">02 / Оформление</span>
-          <h1 className="page-head__title">Оформление заказа</h1>
-          <p className="workflow-muted">Контакты, способ получения — и заказ готов к сохранению.</p>
-        </div>
-        <Link
-          className="workflow-text-link flow-back-link"
-          to="/cart"
-          aria-label="← Изменить корзину"
-        >
-          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M20 12H5m6 6-6-6 6-6" />
-          </svg>
+      <header className="flow-pagehead">
+        <h1>Оформление заказа</h1>
+        <Link className="workflow-text-link" to="/cart" aria-label="← Изменить корзину">
+          <ArrowLeft size={17} aria-hidden="true" />
           Изменить корзину
         </Link>
       </header>
-      <div className="demo-note flow-demo-note">
-        <strong>Оплата и доставка через сайт не выполняются.</strong> Для ознакомления используйте
-        вымышленные контакты.
+      <div className="flow-demo-note">
+        <Info size={20} aria-hidden="true" />
+        <p>
+          <strong>Оплата и доставка через сайт не выполняются.</strong> Используйте вымышленные
+          контакты.
+        </p>
+        <button className="btn btn--outline" type="button" disabled={pending} onClick={fillExample}>
+          Заполнить пример
+        </button>
       </div>
-      <form className="cart checkout-form" onSubmit={handleSubmit} aria-busy={pending}>
+      <form className="flow-cart-layout checkout-form" onSubmit={handleSubmit} aria-busy={pending}>
         {error && (
           <div
             className="workflow-error flow-error-summary"
@@ -232,7 +218,6 @@ export default function Checkout() {
             tabIndex={-1}
             ref={errorRef}
           >
-            <span className="workflow-eyebrow">Заказ пока не подтверждён</span>
             <h2>Не удалось сохранить заказ</h2>
             <p>{error}</p>
             {['name', 'phone', 'email', 'address'].some((key) => fieldError(key)) && (
@@ -255,19 +240,8 @@ export default function Checkout() {
           </div>
         )}
         <div className="flow-checkout-fields">
-          <fieldset className="checkout-block workflow-fieldset" disabled={pending}>
-            <legend className="visually-hidden">Контактные данные</legend>
-            <div className="checkout-block__heading">
-              <h2 className="checkout-block__title">
-                <span className="step-number" aria-hidden="true">
-                  01
-                </span>{' '}
-                Контактные данные
-              </h2>
-              <button className="workflow-text-link" type="button" onClick={fillExample}>
-                Заполнить пример
-              </button>
-            </div>
+          <fieldset className="checkout-block" disabled={pending} aria-labelledby="contacts-title">
+            <h2 id="contacts-title">Контактные данные</h2>
             <div className="form-grid">
               <div className="field">
                 <label className="field__label" htmlFor="name">
@@ -341,37 +315,32 @@ export default function Checkout() {
               </div>
             </div>
           </fieldset>
-          <fieldset className="checkout-block workflow-fieldset" disabled={pending}>
-            <legend className="visually-hidden">Способ доставки</legend>
-            <h2 className="checkout-block__title">
-              <span className="step-number" aria-hidden="true">
-                02
-              </span>{' '}
-              Способ доставки
-            </h2>
-            {(Object.keys(deliveryFees) as DeliveryMethod[]).map((method) => (
-              <label
-                className={`radio-card${delivery === method ? ' radio-card--selected' : ''}`}
-                key={method}
-              >
-                <input
-                  type="radio"
-                  name="delivery"
-                  value={method}
-                  checked={delivery === method}
-                  onChange={() => setDelivery(method)}
-                />
-                <span className="delivery-option">
-                  <span className="radio-card__title">{deliveryLabels[method]}</span>
-                  <span className="radio-card__desc">
-                    {method === 'pickup' ? 'Без адреса доставки' : 'С указанием адреса'}
-                  </span>
-                </span>
-                <strong>
-                  {deliveryFees[method] ? formatPrice(deliveryFees[method]) : 'Бесплатно'}
-                </strong>
-              </label>
-            ))}
+          <fieldset className="checkout-block" disabled={pending} aria-labelledby="delivery-title">
+            <h2 id="delivery-title">Способ доставки</h2>
+            <div className="delivery-options">
+              {(Object.keys(deliveryFees) as DeliveryMethod[]).map((method) => {
+                const { icon: Icon, label } = deliveryOptions[method]
+                return (
+                  <label
+                    className={`radio-card${delivery === method ? ' radio-card--selected' : ''}`}
+                    key={method}
+                  >
+                    <Icon size={22} aria-hidden="true" />
+                    <input
+                      type="radio"
+                      name="delivery"
+                      value={method}
+                      checked={delivery === method}
+                      onChange={() => setDelivery(method)}
+                    />
+                    <span>{label}</span>
+                    <strong>
+                      {deliveryFees[method] ? formatPrice(deliveryFees[method]) : 'Бесплатно'}
+                    </strong>
+                  </label>
+                )
+              })}
+            </div>
             {delivery !== 'pickup' && (
               <div className="field">
                 <label className="field__label" htmlFor="address">
@@ -398,23 +367,12 @@ export default function Checkout() {
               </div>
             )}
           </fieldset>
-          <div className="workflow-security">
-            <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m12 3 8 3v6c0 4-4 7-8 9-4-2-8-5-8-9V6l8-3Z" />
-              <path d="m8 12 3 3 5-6" />
-            </svg>
-            <p>
-              <strong>Проверьте заказ</strong>
-              <br />
-              Убедитесь, что количество товаров и способ получения выбраны верно.
-            </p>
-          </div>
         </div>
-        <aside className="summary workflow-summary flow-summary">
-          <span className="workflow-eyebrow">Проверка / перед отправкой</span>
-          <h2 className="summary__title">Ваш заказ</h2>
+        <aside className="flow-summary">
+          <h2>Ваш заказ</h2>
           {lines.map(({ product, qty }) => (
-            <div className="summary__row" key={product.id}>
+            <div className="flow-summary__row flow-summary__item" key={product.id}>
+              <img src={product.image} width={48} height={48} alt="" />
               <span>
                 {product.title}
                 <small className="workflow-line-quantity">
@@ -424,28 +382,28 @@ export default function Checkout() {
               <strong>{formatPrice(product.price * qty)}</strong>
             </div>
           ))}
-          <div className="summary__row">
+          <div className="flow-summary__row">
             <span>Товары</span>
             <span>{formatPrice(total)}</span>
           </div>
-          <div className="summary__row">
+          <div className="flow-summary__row">
             <span>Доставка</span>
             <span data-testid="shipping-price">
               {deliveryFees[delivery] ? formatPrice(deliveryFees[delivery]) : 'Бесплатно'}
             </span>
           </div>
-          <div className="summary__row summary__row--total">
+          <div className="flow-summary__row flow-summary__total" aria-live="polite">
             <span>Итого</span>
             <span data-testid="checkout-total">{formatPrice(total + deliveryFees[delivery])}</span>
           </div>
           <button className="btn btn--primary" type="submit" disabled={pending}>
             {pending ? 'Сохраняем заказ…' : error ? 'Повторить отправку' : 'Оформить заказ'}
           </button>
-          <p className="workflow-caption" role="status">
-            {pending
-              ? 'Пожалуйста, дождитесь ответа сервера.'
-              : 'Сумму проверяет сервер. Корзина очищается только после успешного сохранения.'}
-          </p>
+          {pending && (
+            <p className="workflow-caption" role="status">
+              Ждём ответ сервера…
+            </p>
+          )}
         </aside>
       </form>
     </div>

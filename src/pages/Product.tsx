@@ -4,6 +4,7 @@ import ProductCard from '../components/ProductCard'
 import { useCart } from '../context/CartContext'
 import { formatPrice, getProduct, products } from '../data/products'
 import NotFound from './NotFound'
+import { FavoriteButton } from '../context/Favorites'
 import { safeQuantity } from '../shared/cart'
 
 export default function Product() {
@@ -57,10 +58,7 @@ export default function Product() {
       </nav>
       <div className="product-page">
         <figure className="product-gallery">
-          <div className="product-gallery__label">
-            <span>{product.category}</span>
-            <span>№ {String(product.id).padStart(2, '0')}</span>
-          </div>
+          <FavoriteButton product={product} />
           <div className="product-gallery__main">
             <img
               src={product.image}
@@ -70,25 +68,6 @@ export default function Product() {
               loading="eager"
               decoding="async"
             />
-          </div>
-          <figcaption className="product-gallery__caption">
-            <span>Изображение товара</span>
-            <span>Внешний вид может отличаться</span>
-          </figcaption>
-          <div className="product-gallery__thumbs">
-            <button
-              type="button"
-              className="product-gallery__thumb product-gallery__thumb--active"
-              aria-label="Фото 1"
-              aria-pressed="true"
-            >
-              <img src={product.image} alt="" width={64} height={64} />
-            </button>
-            <p>
-              Один товар.
-              <br />
-              Внимание к деталям.
-            </p>
           </div>
         </figure>
         <div className="product-info">
@@ -185,8 +164,7 @@ export default function Product() {
           </div>
           <div className="product-info__features">
             <div className="product-specs-heading">
-              <h2>В деталях</h2>
-              <span>Характеристики</span>
+              <h2>Характеристики</h2>
             </div>
             <table className="product-specs">
               <caption className="visually-hidden">Характеристики товара</caption>
@@ -208,9 +186,8 @@ export default function Product() {
       <section className="product-related" aria-labelledby="related-heading">
         <div className="product-related__heading">
           <div>
-            <span className="catalog-kicker">Продолжить выбор</span>
             <h2 className="section__title" id="related-heading">
-              Другие детали каталога
+              Другие детали
             </h2>
           </div>
           <Link to="/catalog">

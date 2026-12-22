@@ -12,10 +12,12 @@
     "test:e2e": "playwright test",
     "check": "npm run typecheck && npm test && npm run build",
     "build": "tsc && vite build",
+    "health": "node scripts/check-site.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
     "@netlify/blobs": "11.1.4",
+    "lucide-react": "^1.95.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^7.18.4"

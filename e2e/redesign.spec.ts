@@ -12,6 +12,8 @@ const routes = [
   { name: 'cart', path: '/cart' },
   { name: 'checkout', path: '/checkout' },
   { name: 'orders', path: '/orders' },
+  { name: 'favorites', path: '/favorites' },
+  { name: 'analytics', path: '/analytics?example=1' },
   { name: 'project', path: '/project' },
   { name: 'help', path: '/contacts' },
 ] as const
@@ -113,6 +115,8 @@ test('catalogue search, empty reset, price sorting and combined filters', async 
   values = prices.map((price) => Number(price.replace(/\D/g, '')))
   expect(values).toEqual([...values].sort((a, b) => b - a))
 
+  const filters = page.getByRole('button', { name: 'Фильтры', exact: true })
+  if (await filters.isVisible()) await filters.click()
   await page.getByRole('checkbox', { name: /^Bosch/ }).check()
   await expect(cards).toHaveCount(1)
   await page.getByRole('button', { name: 'Сбросить', exact: true }).click()
@@ -203,6 +207,7 @@ test('header navigation, accessible route focus and8 unique WebP product images'
   await page.keyboard.press('Enter')
   expect(page.url()).toBe(before)
   await expect(page.locator('main')).toBeFocused()
+  await page.goto('/#/product/3')
   await page.getByLabel('Поиск запчастей', { exact: true }).fill('W71275')
   await page.getByRole('button', { name: 'Найти', exact: true }).click()
   await expect(page.locator('main article.card')).toHaveCount(1)
