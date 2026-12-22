@@ -19,7 +19,8 @@ const routes = [
 ] as const
 
 async function imagesLoaded(page: Page) {
-  const images = page.locator('main img')
+  // The compact report hides lazy product thumbnails on small screens.
+  const images = page.locator('main img:visible')
   for (let index = 0; index < (await images.count()); index++) {
     const image = images.nth(index)
     await image.scrollIntoViewIfNeeded()
